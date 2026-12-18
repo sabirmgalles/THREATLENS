@@ -1,0 +1,626 @@
+{
+  "threshold": 0.3428626005569717,
+  "events": [
+    {
+      "t": 0,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0733,
+      "latency_ms": 2.224
+    },
+    {
+      "t": 1,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1015,
+      "latency_ms": 1.136
+    },
+    {
+      "t": 2,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1751,
+      "latency_ms": 1.13
+    },
+    {
+      "t": 3,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1054,
+      "latency_ms": 1.115
+    },
+    {
+      "t": 4,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1467,
+      "latency_ms": 1.202
+    },
+    {
+      "t": 5,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0389,
+      "latency_ms": 1.285
+    },
+    {
+      "t": 6,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0429,
+      "latency_ms": 1.187
+    },
+    {
+      "t": 7,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.145,
+      "latency_ms": 1.152
+    },
+    {
+      "t": 8,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0722,
+      "latency_ms": 1.075
+    },
+    {
+      "t": 9,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1324,
+      "latency_ms": 1.127
+    },
+    {
+      "t": 10,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0738,
+      "latency_ms": 1.12
+    },
+    {
+      "t": 11,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1081,
+      "latency_ms": 1.154
+    },
+    {
+      "t": 12,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0612,
+      "latency_ms": 1.126
+    },
+    {
+      "t": 13,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0518,
+      "latency_ms": 1.178
+    },
+    {
+      "t": 14,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.2951,
+      "latency_ms": 1.348
+    },
+    {
+      "t": 15,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 3.8223,
+      "latency_ms": 2.624
+    },
+    {
+      "t": 16,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 4.156,
+      "latency_ms": 1.655
+    },
+    {
+      "t": 17,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 0.999,
+      "reconstruction_error": 3.5049,
+      "latency_ms": 1.9
+    },
+    {
+      "t": 18,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 3.7082,
+      "latency_ms": 1.725
+    },
+    {
+      "t": 19,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 0.999,
+      "reconstruction_error": 2.6777,
+      "latency_ms": 1.813
+    },
+    {
+      "t": 20,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 4.4117,
+      "latency_ms": 1.974
+    },
+    {
+      "t": 21,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 4.021,
+      "latency_ms": 1.814
+    },
+    {
+      "t": 22,
+      "true_label": "dos",
+      "verdict": "attaquant",
+      "attack_type": "dos",
+      "confidence": 1.0,
+      "reconstruction_error": 4.3803,
+      "latency_ms": 1.649
+    },
+    {
+      "t": 23,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0365,
+      "latency_ms": 1.114
+    },
+    {
+      "t": 24,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.057,
+      "latency_ms": 1.093
+    },
+    {
+      "t": 25,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1385,
+      "latency_ms": 1.14
+    },
+    {
+      "t": 26,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0831,
+      "latency_ms": 1.272
+    },
+    {
+      "t": 27,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0504,
+      "latency_ms": 1.16
+    },
+    {
+      "t": 28,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.074,
+      "latency_ms": 1.182
+    },
+    {
+      "t": 29,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 1.0,
+      "reconstruction_error": 1.8072,
+      "latency_ms": 1.821
+    },
+    {
+      "t": 30,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 0.999,
+      "reconstruction_error": 1.8279,
+      "latency_ms": 1.588
+    },
+    {
+      "t": 31,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 0.999,
+      "reconstruction_error": 1.5599,
+      "latency_ms": 1.746
+    },
+    {
+      "t": 32,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 0.999,
+      "reconstruction_error": 1.7153,
+      "latency_ms": 1.729
+    },
+    {
+      "t": 33,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 1.0,
+      "reconstruction_error": 2.1167,
+      "latency_ms": 1.829
+    },
+    {
+      "t": 34,
+      "true_label": "probe",
+      "verdict": "attaquant",
+      "attack_type": "probe",
+      "confidence": 1.0,
+      "reconstruction_error": 1.8122,
+      "latency_ms": 1.671
+    },
+    {
+      "t": 35,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0256,
+      "latency_ms": 1.207
+    },
+    {
+      "t": 36,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0296,
+      "latency_ms": 1.182
+    },
+    {
+      "t": 37,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0289,
+      "latency_ms": 1.035
+    },
+    {
+      "t": 38,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0378,
+      "latency_ms": 1.137
+    },
+    {
+      "t": 39,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1005,
+      "latency_ms": 1.144
+    },
+    {
+      "t": 40,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 1.7307,
+      "latency_ms": 1.733
+    },
+    {
+      "t": 41,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 2.3801,
+      "latency_ms": 1.885
+    },
+    {
+      "t": 42,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 1.9433,
+      "latency_ms": 1.862
+    },
+    {
+      "t": 43,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 1.6104,
+      "latency_ms": 1.765
+    },
+    {
+      "t": 44,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 0.999,
+      "reconstruction_error": 1.669,
+      "latency_ms": 1.75
+    },
+    {
+      "t": 45,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 1.8574,
+      "latency_ms": 1.495
+    },
+    {
+      "t": 46,
+      "true_label": "brute_force",
+      "verdict": "attaquant",
+      "attack_type": "brute_force",
+      "confidence": 1.0,
+      "reconstruction_error": 1.8305,
+      "latency_ms": 1.828
+    },
+    {
+      "t": 47,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0136,
+      "latency_ms": 1.128
+    },
+    {
+      "t": 48,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.07,
+      "latency_ms": 1.0
+    },
+    {
+      "t": 49,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0852,
+      "latency_ms": 1.104
+    },
+    {
+      "t": 50,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.2415,
+      "latency_ms": 1.227
+    },
+    {
+      "t": 51,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1305,
+      "latency_ms": 1.159
+    },
+    {
+      "t": 52,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0458,
+      "latency_ms": 1.103
+    },
+    {
+      "t": 53,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0364,
+      "latency_ms": 1.062
+    },
+    {
+      "t": 54,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0414,
+      "latency_ms": 1.368
+    },
+    {
+      "t": 55,
+      "true_label": "r2u",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.3105,
+      "latency_ms": 1.173
+    },
+    {
+      "t": 56,
+      "true_label": "r2u",
+      "verdict": "attaquant",
+      "attack_type": "r2u",
+      "confidence": 1.0,
+      "reconstruction_error": 2.5195,
+      "latency_ms": 2.036
+    },
+    {
+      "t": 57,
+      "true_label": "r2u",
+      "verdict": "attaquant",
+      "attack_type": "r2u",
+      "confidence": 1.0,
+      "reconstruction_error": 1.2724,
+      "latency_ms": 1.684
+    },
+    {
+      "t": 58,
+      "true_label": "r2u",
+      "verdict": "attaquant",
+      "attack_type": "r2u",
+      "confidence": 1.0,
+      "reconstruction_error": 3.2358,
+      "latency_ms": 1.74
+    },
+    {
+      "t": 59,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0595,
+      "latency_ms": 1.135
+    },
+    {
+      "t": 60,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.1359,
+      "latency_ms": 1.114
+    },
+    {
+      "t": 61,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0893,
+      "latency_ms": 1.361
+    },
+    {
+      "t": 62,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0633,
+      "latency_ms": 1.198
+    },
+    {
+      "t": 63,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0265,
+      "latency_ms": 1.119
+    },
+    {
+      "t": 64,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0299,
+      "latency_ms": 1.204
+    },
+    {
+      "t": 65,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0612,
+      "latency_ms": 1.117
+    },
+    {
+      "t": 66,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0633,
+      "latency_ms": 1.166
+    },
+    {
+      "t": 67,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0666,
+      "latency_ms": 1.122
+    },
+    {
+      "t": 68,
+      "true_label": "normal",
+      "verdict": "normal",
+      "attack_type": null,
+      "confidence": null,
+      "reconstruction_error": 0.0493,
+      "latency_ms": 1.46
+    }
+  ]
+}

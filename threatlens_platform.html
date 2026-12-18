@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>THREATLENS — IDS temps réel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #0a0a0a;
+    --panel-2: #111111;
+    --border: #1e1e1e;
+    --text: #e8e8e8;
+    --muted: #6a6a6a;
+    --teal: #4fd1c5;
+    --amber: #e8a33d;
+    --alert: #ff6b57;
+    --alert-dim: #331410;
+    --ok-dim: #0c211d;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    background-image:
+      linear-gradient(rgba(79,209,197,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,209,197,.045) 1px, transparent 1px);
+    background-size: 34px 34px;
+    position: relative;
+  }
+  #scanline { position: fixed; left:0; right:0; height:120px; top:-120px; pointer-events:none; z-index:1;
+    background: linear-gradient(to bottom, rgba(79,209,197,0) 0%, rgba(79,209,197,.05) 60%, rgba(79,209,197,.12) 100%);
+    animation: scan 7s linear infinite; }
+  @keyframes scan { 0% { top:-120px; } 100% { top:100vh; } }
+
+  .radar-logo { flex-shrink:0; }
+  .radar-sweep { transform-origin: 17px 17px; animation: radarspin 3.4s linear infinite; }
+  .radar-logo.live .radar-sweep { animation-duration: 1.1s; }
+  @keyframes radarspin { to { transform: rotate(360deg); } }
+
+  .threat-panel { display:flex; align-items:center; gap:16px; background: var(--panel); border:1px solid var(--border); border-radius:10px; padding: 12px 18px; margin-bottom:18px; }
+  .threat-gauge { --pct: 0; --gauge-color: #4fd1c5; width:64px; height:64px; border-radius:50%; flex-shrink:0; position:relative;
+    background: conic-gradient(var(--gauge-color) calc(var(--pct)*1%), #14181d calc(var(--pct)*1%) 100%); }
+  .threat-gauge::before { content:''; position:absolute; inset:7px; border-radius:50%; background: var(--panel); }
+  .threat-gauge .pct-label { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:12px; font-weight:700; z-index:1; }
+  .threat-info .t-label { font-family: var(--mono); font-size:11px; color: var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .threat-info .t-value { font-family: var(--mono); font-size:15px; margin-top:4px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 20px 60px; }
+
+  /* header */
+  header { display:flex; align-items:center; justify-content:space-between; padding: 6px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .brand { display:flex; align-items:center; gap: 12px; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); position: relative; }
+  .brand .dot.live { background: var(--teal); box-shadow: 0 0 0 0 rgba(79,209,197,.6); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(79,209,197,.55);} 70%{box-shadow:0 0 0 9px rgba(79,209,197,0);} 100%{box-shadow:0 0 0 0 rgba(79,209,197,0);} }
+  .brand h1 { font-family: var(--mono); font-size: 17px; letter-spacing: 2px; margin:0; font-weight:600; }
+  .brand .sub { font-size: 12px; color: var(--muted); margin-top:2px; font-family: var(--mono); }
+  .status-pill { font-family: var(--mono); font-size: 11px; padding: 5px 10px; border-radius: 20px; border: 1px solid var(--border); color: var(--muted); }
+  .status-pill.on { color: var(--teal); border-color: rgba(79,209,197,.35); }
+
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 18px; }
+  button { font-family: var(--sans); font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; transition: all .15s ease; }
+  button:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button.primary { background: var(--teal); color: #06201d; border-color: var(--teal); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); color:#06201d; }
+  button.danger:hover:not(:disabled) { border-color: var(--alert); color: var(--alert); }
+
+  /* stats */
+  .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-bottom: 18px; }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2,1fr); } }
+  .stat { background: var(--panel); border:1px solid var(--border); border-radius:10px; padding: 14px 16px; }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-family: var(--mono); }
+  .stat .value { font-family: var(--mono); font-size: 24px; font-weight:600; margin-top:6px; }
+  .stat .value.alert { color: var(--alert); }
+  .stat .value.teal { color: var(--teal); }
+
+  /* main grid */
+  .grid { display:grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items:start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border:1px solid var(--border); border-radius: 10px; overflow:hidden; }
+  .panel .head { padding: 12px 16px; border-bottom:1px solid var(--border); font-family: var(--mono); font-size: 12px; letter-spacing:1px; color: var(--muted); text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;}
+
+  /* table */
+  table { width:100%; border-collapse:collapse; font-family: var(--mono); font-size: 12.5px; }
+  thead th { text-align:left; padding: 8px 10px; color: var(--muted); font-weight:500; border-bottom:1px solid var(--border); position: sticky; top:0; background: var(--panel); }
+  tbody td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.03); }
+  tbody tr.alert-row { background: var(--alert-dim); }
+  tbody tr.ok-row td:first-child { color: var(--muted); }
+  .tbl-scroll { max-height: 420px; overflow-y:auto; }
+  .badge { display:inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight:600; }
+  .badge.attaquant { background: var(--alert); color: #2b0d08; }
+  .badge.suspect { background: var(--amber); color: #2b1c02; }
+  .badge.normal { background: var(--ok-dim); color: var(--teal); }
+
+  /* chart + explain */
+  .chart-box { padding: 14px 16px 6px; height: 230px; }
+  .legend { display:flex; gap:16px; padding: 0 16px 12px; font-size:11px; color:var(--muted); font-family: var(--mono); }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .swatch { width:9px; height:9px; border-radius:2px; display:inline-block; }
+
+  .explain { padding: 14px 16px 18px; border-top: 1px solid var(--border); }
+  .explain .empty { color: var(--muted); font-size:13px; font-family: var(--mono); }
+
+  .cm-grid { display:grid; grid-template-columns: 128px 1fr 1fr; gap:6px; padding:16px; }
+  .cm-cell { padding:14px 8px; border-radius:8px; text-align:center; font-family: var(--mono); }
+  .cm-head { color: var(--muted); font-size:11px; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.3; }
+  .cm-tp { background: var(--ok-dim); color: var(--teal); }
+  .cm-tn { background: rgba(255,255,255,.04); color: var(--text); }
+  .cm-fp { background: var(--alert-dim); color: var(--alert); }
+  .cm-fn { background: rgba(232,163,61,.14); color: var(--amber); }
+  .cm-num { font-size: 21px; font-weight: 700; }
+  .cm-sub { font-size: 10px; color: inherit; opacity:.7; margin-top:3px; }
+  .explain h3 { font-family: var(--mono); font-size: 12px; color: var(--alert); margin: 0 0 10px; letter-spacing:.5px; }
+  .feat-row { display:grid; grid-template-columns: 130px 1fr 50px; align-items:center; gap:8px; margin-bottom:7px; font-family: var(--mono); font-size:11.5px; }
+  .feat-row .bar-bg { height: 7px; background: rgba(255,255,255,.06); border-radius: 4px; overflow:hidden; }
+  .feat-row .bar-fill { height:100%; border-radius:4px; background: var(--alert); }
+  .feat-row .val { color: var(--muted); text-align:right; }
+
+  footer { margin-top: 26px; font-size: 12px; color: var(--muted); font-family: var(--mono); line-height:1.7; }
+  footer b { color: var(--text); }
+
+  #loadingOverlay { position:fixed; inset:0; background: rgba(10,14,19,.92); display:flex; align-items:center; justify-content:center; flex-direction:column; z-index: 50; font-family: var(--mono); gap: 14px; }
+  #loadingOverlay .spinner { width: 34px; height:34px; border-radius:50%; border: 2.5px solid var(--border); border-top-color: var(--teal); animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loadingOverlay .txt { color: var(--muted); font-size: 13px; letter-spacing: .5px; }
+
+  /* tabs */
+  .tabbar { display:flex; gap:4px; margin-bottom:18px; border-bottom:1px solid var(--border); }
+  .tab-btn { font-family: var(--mono); font-size:12.5px; padding:10px 16px; background:transparent; border:none; border-bottom:2px solid transparent; color: var(--muted); cursor:pointer; border-radius:0; }
+  .tab-btn:hover { color: var(--text); border-color: transparent; }
+  .tab-btn.active { color: var(--teal); border-bottom-color: var(--teal); }
+  .tabpanel { display:none; }
+  .tabpanel.active { display:block; }
+
+  .mode-toggle { display:flex; gap:6px; align-items:center; font-family: var(--mono); font-size:11px; color:var(--muted); margin-left:auto; }
+  .mode-toggle button { font-size:11px; padding:6px 11px; }
+  .mode-toggle button.active { background: var(--teal); color:#06201d; border-color: var(--teal); }
+
+  /* upload tab */
+  .upload-zone { border: 1.5px dashed var(--border); border-radius: 10px; padding: 34px 20px; text-align:center; background: var(--panel); margin-bottom:16px; }
+  .upload-zone.dragover { border-color: var(--teal); background: #0a1614; }
+  .upload-zone input[type=file] { display:none; }
+  .upload-zone label { cursor:pointer; color: var(--teal); font-weight:600; }
+  .upload-zone .hint { color: var(--muted); font-size:12px; margin-top:8px; font-family: var(--mono); }
+  .upload-status { font-family: var(--mono); font-size:12.5px; color: var(--muted); margin-bottom:14px; white-space:pre-line; }
+  .dist-table { width:100%; border-collapse:collapse; font-family: var(--mono); font-size:12.5px; margin-bottom:16px; }
+  .dist-table th, .dist-table td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); }
+  .dist-table th { color: var(--muted); font-weight:500; }
+  .real-results { display:none; }
+</style>
+</head>
+<body>
+
+<div id="scanline"></div>
+
+<div id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="txt" id="loadingTxt">Génération du trafic d'entraînement…</div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="radar-logo" width="34" height="34" viewBox="0 0 34 34">
+        <circle cx="17" cy="17" r="15.5" stroke="#1e1e1e" stroke-width="1" fill="none"/>
+        <circle cx="17" cy="17" r="10.5" stroke="#1e1e1e" stroke-width="1" fill="none"/>
+        <circle cx="17" cy="17" r="5.5" stroke="#1e1e1e" stroke-width="1" fill="none"/>
+        <g class="radar-sweep">
+          <defs>
+            <linearGradient id="radarGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#4fd1c5" stop-opacity="0"/>
+              <stop offset="1" stop-color="#4fd1c5" stop-opacity="0.55"/>
+            </linearGradient>
+          </defs>
+          <path d="M17 17 L17 1.5 A15.5 15.5 0 0 1 30.4 9.2 Z" fill="url(#radarGrad)"/>
+          <line x1="17" y1="17" x2="17" y2="1.5" stroke="#4fd1c5" stroke-width="1.4"/>
+        </g>
+        <circle cx="17" cy="17" r="1.8" fill="#4fd1c5"/>
+      </svg>
+      <div>
+        <h1>THREATLENS</h1>
+        <div class="sub">autoencoder + classifieur — décision ensemble — seuil adaptatif</div>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill">arrêté</div>
+  </header>
+
+  <div class="tabbar">
+    <button class="tab-btn active" data-tab="tabMonitoring">Monitoring en direct</button>
+    <button class="tab-btn" data-tab="tabUpload">Données réelles (upload)</button>
+  </div>
+
+  <div id="tabMonitoring" class="tabpanel active">
+
+  <div class="controls">
+    <button class="primary" id="btnStart">▶ Démarrer le flux</button>
+    <button id="btnStop" disabled>■ Arrêter</button>
+    <button id="btnScenario">⚡ Rejouer scénario d'attaque</button>
+    <button id="btnReset">↺ Réinitialiser</button>
+    <div class="mode-toggle">
+      <span>mode données :</span>
+      <button id="btnModeBalanced" class="active">équilibré</button>
+      <button id="btnModeRealistic">réaliste (déséquilibré)</button>
+    </div>
+  </div>
+
+  <div class="threat-panel">
+    <div class="threat-gauge" id="threatGauge"><span class="pct-label" id="threatPctLabel">0%</span></div>
+    <div class="threat-info">
+      <div class="t-label">Niveau de menace courant</div>
+      <div class="t-value" id="threatText">Aucun flux analysé pour l'instant.</div>
+      <span id="driftWarning" style="display:none; margin-top:6px; font-family:var(--mono); font-size:11px; color:var(--amber); border:1px solid rgba(232,163,61,.4); padding:3px 8px; border-radius:5px;">⚠ dérive du seuil détectée — vérification recommandée</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Flux analysés</div><div class="value" id="statTotal">0</div></div>
+    <div class="stat"><div class="label">Alertes</div><div class="value alert" id="statAlerts">0</div></div>
+    <div class="stat"><div class="label">Seuil adaptatif</div><div class="value teal" id="statThreshold">—</div></div>
+    <div class="stat"><div class="label">Latence moy.</div><div class="value" id="statLatency">—</div></div>
+    <div class="stat"><div class="label">Precision (live)</div><div class="value teal" id="statPrecision">—</div></div>
+    <div class="stat"><div class="label">Recall (live)</div><div class="value teal" id="statRecall">—</div></div>
+    <div class="stat"><div class="label">F1-score (live)</div><div class="value teal" id="statF1">—</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="head"><span>Journal des flux</span><span id="tblCount">0 lignes</span></div>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>#</th><th>Verdict</th><th>Type</th><th>Ports contactés</th><th>Port cible probable</th><th>Score</th><th>Vérité</th></tr></thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="head"><span>Erreur de reconstruction (live)</span></div>
+        <div class="chart-box"><canvas id="liveChart"></canvas></div>
+        <div class="legend">
+          <span><span class="swatch" style="background:var(--teal)"></span>erreur</span>
+          <span><span class="swatch" style="background:var(--muted)"></span>seuil adaptatif</span>
+          <span><span class="swatch" style="background:var(--alert)"></span>attaquant</span>
+        </div>
+        <div class="explain" id="explainBox">
+          <div class="empty">En attente d'une alerte à expliquer…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px;">
+    <div class="head"><span>Matrice de confusion (binaire — attaque vs normal, live)</span></div>
+    <div class="cm-grid">
+      <div class="cm-cell cm-head"></div>
+      <div class="cm-cell cm-head">Prédit : attaquant</div>
+      <div class="cm-cell cm-head">Prédit : normal</div>
+
+      <div class="cm-cell cm-head">Réel : attaque</div>
+      <div class="cm-cell cm-tp"><div class="cm-num" id="cmTP">0</div><div class="cm-sub">vrai positif</div></div>
+      <div class="cm-cell cm-fn"><div class="cm-num" id="cmFN">0</div><div class="cm-sub">faux négatif</div></div>
+
+      <div class="cm-cell cm-head">Réel : normal</div>
+      <div class="cm-cell cm-fp"><div class="cm-num" id="cmFP">0</div><div class="cm-sub">faux positif</div></div>
+      <div class="cm-cell cm-tn"><div class="cm-num" id="cmTN">0</div><div class="cm-sub">vrai négatif</div></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px;">
+    <div class="head">
+      <span>🚨 Registre des IDs &amp; ports malveillants</span>
+      <span style="display:flex; align-items:center; gap:10px;">
+        <span id="portLogCount">0 alertes</span>
+        <button id="btnExportPortLog" style="font-family:var(--mono); font-size:11px; padding:5px 10px; background:transparent; border:1px solid var(--border); color:var(--teal); border-radius:5px; cursor:pointer;">⬇ export CSV</button>
+      </span>
+    </div>
+    <div style="padding:10px 16px; font-family:var(--mono); font-size:11px; color:var(--muted); border-bottom:1px solid var(--border);">
+      NSL-KDD ne journalise pas d'IP/port paquet par paquet — "ports contactés" est une feature réelle du flux (unique_ports_contacted) ; "port cible probable" est un mapping standard SOC par type d'attaque, à corréler avec vos logs firewall réels.
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr><th>ID</th><th>Type</th><th>Ports contactés</th><th>Port(s) cible probable</th><th>Confiance</th></tr></thead>
+        <tbody id="portLogBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <b>Comment ça marche :</b> au chargement, un autoencoder (18→6→18) et un classifieur (18→16→5, softmax)
+    sont entraînés <b>dans ton navigateur</b>, en JavaScript pur, par rétropropagation, sur un trafic réseau
+    synthétique (car aucune donnée réelle n'est disponible ici). Chaque flux entrant passe dans l'autoencoder
+    (score d'anomalie) puis, si suspect, dans le classifieur (type d'attaque probable) — la décision finale
+    combine les deux. Le seuil s'ajuste en continu par moyenne mobile sur le trafic confirmé normal.
+    ~22% des flux d'attaque sont partiellement "camouflés" (mélangés avec du trafic normal) pour éviter
+    une séparation artificiellement parfaite entre classes — precision/recall affichés ci-dessus sont
+    calculés en direct sur les flux réellement vus, pas une métrique figée d'entraînement.
+  </footer>
+
+  </div><!-- /tabMonitoring -->
+
+  <div id="tabUpload" class="tabpanel">
+    <div class="upload-zone" id="uploadZone">
+      <label for="csvFile">📂 Choisir un fichier NSL-KDD (KDDTrain+.txt / .csv)</label>
+      <input type="file" id="csvFile" accept=".txt,.csv">
+      <div class="hint">41 colonnes officielles NSL-KDD, sans en-tête, séparées par des virgules —
+        télécharge-le depuis Kaggle ou Hugging Face puis dépose-le ici. Tout le parsing et
+        l'entraînement se font dans ton navigateur, rien n'est envoyé nulle part.</div>
+    </div>
+    <div class="upload-status" id="uploadStatus"></div>
+
+    <div class="real-results" id="realResults">
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="head"><span>Répartition des classes (données réelles chargées)</span></div>
+        <table class="dist-table" id="distTable"><thead><tr><th>Catégorie</th><th>Nombre</th><th>%</th></tr></thead><tbody id="distBody"></tbody></table>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="label">Precision (réel)</div><div class="value teal" id="realPrecision">—</div></div>
+        <div class="stat"><div class="label">Recall (réel)</div><div class="value teal" id="realRecall">—</div></div>
+        <div class="stat"><div class="label">F1-score (réel)</div><div class="value teal" id="realF1">—</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="head"><span>Matrice de confusion — données réelles (test set, binaire)</span></div>
+        <div class="cm-grid">
+          <div class="cm-cell cm-head"></div>
+          <div class="cm-cell cm-head">Prédit : attaquant</div>
+          <div class="cm-cell cm-head">Prédit : normal</div>
+          <div class="cm-cell cm-head">Réel : attaque</div>
+          <div class="cm-cell cm-tp"><div class="cm-num" id="realCmTP">0</div><div class="cm-sub">vrai positif</div></div>
+          <div class="cm-cell cm-fn"><div class="cm-num" id="realCmFN">0</div><div class="cm-sub">faux négatif</div></div>
+          <div class="cm-cell cm-head">Réel : normal</div>
+          <div class="cm-cell cm-fp"><div class="cm-num" id="realCmFP">0</div><div class="cm-sub">faux positif</div></div>
+          <div class="cm-cell cm-tn"><div class="cm-num" id="realCmTN">0</div><div class="cm-sub">vrai négatif</div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px;">
+        <div class="head">
+          <span>🚨 Registre des IDs &amp; ports malveillants — ports réels (NSL-KDD)</span>
+          <span style="display:flex; align-items:center; gap:10px;">
+            <span id="realPortLogCount">0 alertes</span>
+            <button id="btnExportRealPortLog" style="font-family:var(--mono); font-size:11px; padding:5px 10px; background:transparent; border:1px solid var(--border); color:var(--teal); border-radius:5px; cursor:pointer;">⬇ export CSV</button>
+          </span>
+        </div>
+        <div style="padding:10px 16px; font-family:var(--mono); font-size:11px; color:var(--muted); border-bottom:1px solid var(--border);">
+          Ici le port n'est pas un mapping heuristique : il est dérivé de la colonne réelle "service" du dataset NSL-KDD (service applicatif contacté par ce flux) via la table IANA standard.
+        </div>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>ID (ligne)</th><th>Catégorie</th><th>Service (NSL-KDD)</th><th>Port réel</th><th>Protocole</th></tr></thead>
+            <tbody id="realPortLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer style="margin-top:20px;">
+      Le fichier n'est jamais uploadé sur un serveur — tout (parsing CSV, one-hot encoding,
+      entraînement de l'autoencoder et du classifieur) tourne en JavaScript directement dans
+      cet onglet du navigateur. Les colonnes catégorielles (protocol_type, service, flag) sont
+      encodées en one-hot ; les 38 types d'attaque précis sont regroupés en 4 catégories
+      standard NSL-KDD (dos, probe, r2l, u2r) + normal.
+    </footer>
+  </div><!-- /tabUpload -->
+
+</div>
+
+<script>
+/* =========================================================================
+   1. GENERATION DE DONNEES SYNTHETIQUES (mêmes distributions que le
+      pipeline Python — voir data_generator.py)
+   ========================================================================= */
+function gaussian(mean, std) {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  return mean + z * std;
+}
+function expRand(lambda) { return -Math.log(1 - Math.random()) / lambda; }
+function poissonApprox(mean) { return Math.max(0, Math.round(gaussian(mean, Math.sqrt(mean)))); }
+function clip0(x) { return Math.max(0, x); }
+function betaApprox(a, b) {
+  function gammaSample(shape) {
+    let sum = 0;
+    for (let i = 0; i < Math.round(shape); i++) sum += expRand(1);
+    return sum || expRand(1) * shape;
+  }
+  const x = gammaSample(a), y = gammaSample(b);
+  return x / (x + y);
+}
+
+const FEATURES = [
+  "duration","src_bytes","dst_bytes","wrong_fragment","urgent","count","srv_count",
+  "serror_rate","rerror_rate","same_srv_rate","diff_srv_rate","srv_diff_host_rate",
+  "dst_host_count","dst_host_srv_count","packet_rate","avg_packet_size",
+  "syn_flag_ratio","unique_ports_contacted"
+];
+
+function normalFlow() {
+  return {
+    duration: expRand(1/2.0), src_bytes: clip0(gaussian(500,150)), dst_bytes: clip0(gaussian(800,200)),
+    wrong_fragment: poissonApprox(0.01), urgent: poissonApprox(0.001), count: poissonApprox(5),
+    srv_count: poissonApprox(5), serror_rate: betaApprox(1,20), rerror_rate: betaApprox(1,20),
+    same_srv_rate: betaApprox(8,2), diff_srv_rate: betaApprox(2,8), srv_diff_host_rate: betaApprox(2,8),
+    dst_host_count: poissonApprox(10), dst_host_srv_count: poissonApprox(10), packet_rate: clip0(gaussian(20,5)),
+    avg_packet_size: clip0(gaussian(600,100)), syn_flag_ratio: betaApprox(2,8), unique_ports_contacted: poissonApprox(2),
+  };
+}
+// Camoufle une fraction des attaques en les mélangeant partiellement avec
+// du trafic normal — simule une tentative d'évasion / du bruit réel de
+// capture, et évite une séparabilité artificiellement parfaite entre
+// classes (un vrai attaquant ne se présente pas toujours "manuel de
+// signatures en main").
+function blendWithNormal(flow, blendFactor) {
+  const nf = normalFlow();
+  const out = { ...flow };
+  for (const k of FEATURES) out[k] = flow[k]*(1-blendFactor) + nf[k]*blendFactor;
+  return out;
+}
+function maybeCamouflage(f, prob=0.65) {
+  if (Math.random() < prob) return blendWithNormal(f, 0.55 + Math.random()*0.35);
+  return f;
+}
+
+function dosFlow() {
+  let f = normalFlow();
+  f.count = poissonApprox(400); f.srv_count = poissonApprox(400);
+  f.packet_rate = clip0(gaussian(500,100)); f.syn_flag_ratio = betaApprox(8,2);
+  f.serror_rate = betaApprox(15,2); f.src_bytes = clip0(gaussian(60,20));
+  return maybeCamouflage(f);
+}
+function probeFlow() {
+  let f = normalFlow();
+  f.unique_ports_contacted = poissonApprox(60); f.diff_srv_rate = betaApprox(8,2);
+  f.dst_host_count = poissonApprox(80); f.duration = expRand(1/0.2); f.src_bytes = clip0(gaussian(40,10));
+  return maybeCamouflage(f);
+}
+function bruteForceFlow() {
+  let f = normalFlow();
+  f.count = poissonApprox(150); f.rerror_rate = betaApprox(10,2);
+  f.duration = expRand(1/0.5); f.same_srv_rate = betaApprox(9,1); f.dst_host_srv_count = poissonApprox(150);
+  return maybeCamouflage(f);
+}
+function r2uFlow() {
+  let f = normalFlow();
+  f.src_bytes = clip0(gaussian(3000,800)); f.urgent = poissonApprox(0.5);
+  f.wrong_fragment = poissonApprox(0.3); f.duration = expRand(1/8.0);
+  return maybeCamouflage(f);
+}
+// Mapping standard SOC : type d'attaque détecté -> ports/services habituellement ciblés.
+// Ce n'est PAS extrait des données (NSL-KDD n'a pas d'IP/port paquet par paquet) — c'est un
+// contexte de référence pour prioriser l'investigation, à corréler avec les vrais logs firewall.
+const PORT_MAP = {
+  dos: "80/443 (HTTP/HTTPS), 53 (DNS)",
+  probe: "1–1024 (scan séquentiel), 22/23/3389",
+  brute_force: "22 (SSH), 21 (FTP), 3389 (RDP)",
+  r2u: "23 (Telnet), 21 (FTP), 139/445 (SMB)",
+};
+const GEN = { normal: normalFlow, dos: dosFlow, probe: probeFlow, brute_force: bruteForceFlow, r2u: r2uFlow };
+const LABEL_IDX = { normal:0, dos:1, probe:2, brute_force:3, r2u:4 };
+const IDX_LABEL = ["normal","dos","probe","brute_force","r2u"];
+function toVec(flow) { return FEATURES.map(k => flow[k]); }
+
+// Proportions réelles NSL-KDD (Tavallaee et al. 2009) pour le mode "réaliste"
+const REAL_CLASS_RATIOS = [
+  ["normal", 0.5345], ["dos", 0.3645], ["probe", 0.0925],
+  ["brute_force", 0.0075], ["r2u", 0.0004],
+];
+let dataMode = "balanced"; // "balanced" | "realistic"
+function weightedPickLabel() {
+  let r = Math.random(), acc = 0;
+  for (const [lab, w] of REAL_CLASS_RATIOS) { acc += w; if (r <= acc) return lab; }
+  return "normal";
+}
+
+function generateDataset(nNormal, nAttackEach) {
+  const rows = [];
+  for (let i=0;i<nNormal;i++) rows.push({label:"normal", x: toVec(normalFlow())});
+  for (const lab of ["dos","probe","brute_force","r2u"]) {
+    for (let i=0;i<nAttackEach;i++) rows.push({label: lab, x: toVec(GEN[lab]())});
+  }
+  for (let i=rows.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [rows[i],rows[j]]=[rows[j],rows[i]]; }
+  return rows;
+}
+
+/* =========================================================================
+   2. PREPROCESSING
+   ========================================================================= */
+function fitScaler(rows) {
+  const n = rows.length, d = FEATURES.length;
+  const mean = new Array(d).fill(0), std = new Array(d).fill(0);
+  for (const r of rows) for (let j=0;j<d;j++) mean[j]+=r.x[j];
+  for (let j=0;j<d;j++) mean[j]/=n;
+  for (const r of rows) for (let j=0;j<d;j++) std[j]+=(r.x[j]-mean[j])**2;
+  for (let j=0;j<d;j++) std[j]=Math.sqrt(std[j]/n)||1;
+  return {mean, std};
+}
+function transform(scaler, x) { return x.map((v,j)=>(v-scaler.mean[j])/scaler.std[j]); }
+
+/* =========================================================================
+   3. RESEAUX DE NEURONES (backprop manuel, aucune librairie)
+   ========================================================================= */
+function zeros(r,c){return Array.from({length:r},()=>new Array(c).fill(0));}
+function randMat(r,c,scale){return Array.from({length:r},()=>Array.from({length:c},()=>gaussian(0,scale)));}
+function matMulVec(W, x){
+  const r=W.length,c=W[0].length; const out=new Array(r).fill(0);
+  for (let i=0;i<r;i++){let s=0; for(let j=0;j<c;j++) s+=W[i][j]*x[j]; out[i]=s;}
+  return out;
+}
+
+// --- Autoencoder 18 -> 6 -> 18 ---
+function trainAutoencoder(X, hidden, epochs, lr) {
+  const d = X[0].length, n = X.length;
+  let W1 = randMat(hidden, d, 0.3), b1 = new Array(hidden).fill(0);
+  let W2 = randMat(d, hidden, 0.3), b2 = new Array(d).fill(0);
+  for (let ep=0; ep<epochs; ep++) {
+    let gW1=zeros(hidden,d), gb1=new Array(hidden).fill(0);
+    let gW2=zeros(d,hidden), gb2=new Array(d).fill(0);
+    for (let s=0;s<n;s++) {
+      const x = X[s];
+      const z1 = matMulVec(W1,x).map((v,i)=>v+b1[i]);
+      const h = z1.map(v=>Math.max(0,v));
+      const xhat = matMulVec(W2,h).map((v,i)=>v+b2[i]);
+      const diff = xhat.map((v,i)=>v-x[i]);
+      const dXhat = diff.map(v=>2*v/d);
+      for (let i=0;i<d;i++){ for(let j=0;j<hidden;j++) gW2[i][j]+=dXhat[i]*h[j]; gb2[i]+=dXhat[i]; }
+      const dh = new Array(hidden).fill(0);
+      for (let j=0;j<hidden;j++){ let s2=0; for(let i=0;i<d;i++) s2+=W2[i][j]*dXhat[i]; dh[j]=s2; }
+      const dz1 = dh.map((v,j)=> v*(z1[j]>0?1:0));
+      for (let i=0;i<hidden;i++){ for(let j=0;j<d;j++) gW1[i][j]+=dz1[i]*x[j]; gb1[i]+=dz1[i]; }
+    }
+    for (let i=0;i<hidden;i++){ for(let j=0;j<d;j++) W1[i][j]-=lr*gW1[i][j]/n; b1[i]-=lr*gb1[i]/n; }
+    for (let i=0;i<d;i++){ for(let j=0;j<hidden;j++) W2[i][j]-=lr*gW2[i][j]/n; b2[i]-=lr*gb2[i]/n; }
+  }
+  return {
+    forward(x){
+      const z1=matMulVec(W1,x).map((v,i)=>v+b1[i]);
+      const h=z1.map(v=>Math.max(0,v));
+      const xhat=matMulVec(W2,h).map((v,i)=>v+b2[i]);
+      const err = xhat.reduce((a,v,i)=>a+(v-x[i])**2,0)/d;
+      return {xhat, err};
+    }
+  };
+}
+
+// --- Classifier 18 -> 16 -> 5 (softmax) ---
+function softmax(v) {
+  const m = Math.max(...v);
+  const ex = v.map(x=>Math.exp(x-m));
+  const s = ex.reduce((a,b)=>a+b,0);
+  return ex.map(x=>x/s);
+}
+function trainClassifier(Xs, ys, nClasses, hidden, epochs, lr) {
+  const d = Xs[0].length, n = Xs.length;
+  let W1=randMat(hidden,d,0.3), b1=new Array(hidden).fill(0);
+  let W2=randMat(nClasses,hidden,0.3), b2=new Array(nClasses).fill(0);
+  for (let ep=0; ep<epochs; ep++) {
+    let gW1=zeros(hidden,d), gb1=new Array(hidden).fill(0);
+    let gW2=zeros(nClasses,hidden), gb2=new Array(nClasses).fill(0);
+    for (let s=0;s<n;s++) {
+      const x=Xs[s], y=ys[s];
+      const z1=matMulVec(W1,x).map((v,i)=>v+b1[i]);
+      const h=z1.map(v=>Math.max(0,v));
+      const z2=matMulVec(W2,h).map((v,i)=>v+b2[i]);
+      const p=softmax(z2);
+      const dz2 = p.slice(); dz2[y]-=1;
+      for (let i=0;i<nClasses;i++){ for(let j=0;j<hidden;j++) gW2[i][j]+=dz2[i]*h[j]; gb2[i]+=dz2[i]; }
+      const dh=new Array(hidden).fill(0);
+      for (let j=0;j<hidden;j++){ let s2=0; for(let i=0;i<nClasses;i++) s2+=W2[i][j]*dz2[i]; dh[j]=s2; }
+      const dz1=dh.map((v,j)=>v*(z1[j]>0?1:0));
+      for (let i=0;i<hidden;i++){ for(let j=0;j<d;j++) gW1[i][j]+=dz1[i]*x[j]; gb1[i]+=dz1[i]; }
+    }
+    for (let i=0;i<hidden;i++){ for(let j=0;j<d;j++) W1[i][j]-=lr*gW1[i][j]/n; b1[i]-=lr*gb1[i]/n; }
+    for (let i=0;i<nClasses;i++){ for(let j=0;j<hidden;j++) W2[i][j]-=lr*gW2[i][j]/n; b2[i]-=lr*gb2[i]/n; }
+  }
+  return {
+    predict(x){
+      const z1=matMulVec(W1,x).map((v,i)=>v+b1[i]);
+      const h=z1.map(v=>Math.max(0,v));
+      const z2=matMulVec(W2,h).map((v,i)=>v+b2[i]);
+      return softmax(z2);
+    }
+  };
+}
+
+/* =========================================================================
+   4. SEUIL ADAPTATIF (EMA sur trafic confirmé normal)
+   ========================================================================= */
+class AdaptiveThreshold {
+  // Seuil EMA avec mitigations anti-poisoning : plafond dur (le seuil ne
+  // dépasse jamais initial * hardCapMult) + alerte de dérive si le seuil
+  // grimpe de plus de driftAlertPct sur driftWindow mises à jour.
+  constructor(initial, alpha=0.03, marginStd=3.0, hardCapMult=1.3, driftAlertPct=0.20, driftWindow=50) {
+    this.mean = initial / marginStd;
+    this.var = (initial / marginStd) ** 2;
+    this.alpha = alpha; this.marginStd = marginStd; this.threshold = initial;
+    this.initialThreshold = initial; this.hardCap = initial * hardCapMult;
+    this.driftAlertPct = driftAlertPct; this.driftWindow = driftWindow;
+    this.history = [initial]; this.driftFlagged = false;
+  }
+  update(error, confirmedNormal) {
+    if (!confirmedNormal) return this.threshold;
+    this.mean = (1-this.alpha)*this.mean + this.alpha*error;
+    this.var = (1-this.alpha)*this.var + this.alpha*(error-this.mean)**2;
+    const raw = this.mean + this.marginStd*Math.sqrt(Math.max(this.var,1e-8));
+    this.threshold = Math.min(raw, this.hardCap);
+    this.history.push(this.threshold);
+    if (this.history.length > this.driftWindow) this.history.shift();
+    const drift = (this.history[this.history.length-1] - this.history[0]) / Math.max(this.history[0], 1e-9);
+    if (drift > this.driftAlertPct) this.driftFlagged = true;
+    return this.threshold;
+  }
+}
+
+/* =========================================================================
+   5. ETAT GLOBAL DE L'APPLICATION
+   ========================================================================= */
+let AE, CLF, SCALER, ADAPTIVE;
+let flowCounter = 0, alertCounter = 0, latencySum = 0;
+let portLogData = [];
+let tpCount = 0, fpCount = 0, fnCount = 0, tnCount = 0;
+let streaming = false, streamTimer = null;
+let chart, chartLabels = [], chartErrs = [], chartColors = [];
+const MAX_CHART_POINTS = 40;
+
+function initModels() {
+  const setTxt = t => document.getElementById('loadingTxt').textContent = t;
+  return new Promise(resolve => {
+    setTimeout(() => {
+      setTxt("Génération du trafic d'entraînement…");
+      const rows = generateDataset(400, 100);
+      const normalRows = rows.filter(r => r.label === "normal");
+      SCALER = fitScaler(normalRows);
+      const Xnorm = normalRows.map(r => transform(SCALER, r.x));
+      const Xall = rows.map(r => transform(SCALER, r.x));
+      const yall = rows.map(r => LABEL_IDX[r.label]);
+
+      setTimeout(() => {
+        setTxt("Entraînement de l'autoencoder (rétropropagation)…");
+        setTimeout(() => {
+          AE = trainAutoencoder(Xnorm, 6, 180, 0.04);
+          const errsNormal = Xnorm.map(x => AE.forward(x).err).sort((a,b)=>a-b);
+          const threshold0 = errsNormal[Math.floor(0.97*errsNormal.length)];
+          ADAPTIVE = new AdaptiveThreshold(threshold0);
+
+          setTxt('Entraînement du classifieur (18→16→5 softmax)…');
+          setTimeout(() => {
+            CLF = trainClassifier(Xall, yall, 5, 16, 120, 0.18);
+            document.getElementById('statThreshold').textContent = threshold0.toFixed(3);
+            resolve();
+          }, 30);
+        }, 30);
+      }, 30);
+    }, 30);
+  });
+}
+
+/* =========================================================================
+   6. CLASSIFICATION D'UN FLUX + EXPLICABILITE
+   ========================================================================= */
+function explainFlow(xScaled) {
+  const base = AE.forward(xScaled).err;
+  const impacts = [];
+  for (let i=0;i<FEATURES.length;i++) {
+    const perturbed = xScaled.slice();
+    perturbed[i] = 0;
+    const errP = AE.forward(perturbed).err;
+    impacts.push([FEATURES[i], base - errP]);
+  }
+  impacts.sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
+  return impacts.slice(0, 5);
+}
+
+function classifyFlow(flow, ensembleWeight=0.55) {
+  const t0 = performance.now();
+  const x = toVec(flow);
+  const xs = transform(SCALER, x);
+  const { err } = AE.forward(xs);
+  const aeScore = Math.min(err / Math.max(ADAPTIVE.threshold, 1e-6), 3) / 3;
+
+  const proba = CLF.predict(xs);
+  let predIdx = 0, maxP = -1;
+  for (let i=0;i<proba.length;i++) if (proba[i] > maxP) { maxP = proba[i]; predIdx = i; }
+  const predLabel = IDX_LABEL[predIdx];
+  const clfConf = predLabel !== "normal" ? proba[predIdx] : 0;
+
+  const finalScore = ensembleWeight*aeScore + (1-ensembleWeight)*clfConf;
+  let verdict = "normal";
+  if (finalScore > 0.5 && predLabel !== "normal") verdict = "attaquant";
+  else if (err > ADAPTIVE.threshold) verdict = "suspect";
+
+  const confirmedNormal = verdict === "normal";
+  const newThreshold = ADAPTIVE.update(err, confirmedNormal);
+
+  const result = {
+    trueLabel: flow.label, verdict, attackType: verdict === "attaquant" ? predLabel : null,
+    error: err, score: finalScore, threshold: newThreshold,
+    latencyMs: performance.now() - t0,
+    portsContacted: Math.round(flow.unique_ports_contacted),
+    targetPort: verdict === "attaquant" ? (PORT_MAP[predLabel] || "—") : null,
+    clfConfidence: clfConf,
+  };
+  if (verdict === "attaquant") result.explanation = explainFlow(xs);
+  return result;
+}
+
+/* =========================================================================
+   7. UI
+   ========================================================================= */
+function initChart() {
+  const ctx = document.getElementById('liveChart');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'erreur', data: [], borderColor: '#4fd1c5', borderWidth: 1.6, pointRadius: (c)=>chartColors[c.dataIndex]==='#ff6b57'?4:1.5, pointBackgroundColor: (c)=>chartColors[c.dataIndex]||'#4fd1c5', tension: .2, fill:false },
+      { label: 'seuil', data: [], borderColor: '#3d4753', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:false },
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins: { legend: { display:false } },
+      scales: {
+        x: { grid:{display:false}, ticks:{color:'#6a6a6a', maxTicksLimit:8, font:{family:'IBM Plex Mono', size:10}} },
+        y: { grid:{color:'#161616'}, ticks:{color:'#6a6a6a', font:{family:'IBM Plex Mono', size:10}} },
+      }
+    }
+  });
+}
+
+function pushChartPoint(err, threshold, isAlert) {
+  chartLabels.push(flowCounter);
+  chartErrs.push(err);
+  chartColors.push(isAlert ? '#ff6b57' : '#4fd1c5');
+  if (chartLabels.length > MAX_CHART_POINTS) { chartLabels.shift(); chartErrs.shift(); chartColors.shift(); }
+  chart.data.labels = chartLabels;
+  chart.data.datasets[0].data = chartErrs;
+  chart.data.datasets[1].data = chartLabels.map(()=>threshold);
+  chart.update('none');
+}
+
+function renderRow(res) {
+  const tbody = document.getElementById('tblBody');
+  const tr = document.createElement('tr');
+  tr.className = res.verdict === 'attaquant' ? 'alert-row' : 'ok-row';
+  const badgeClass = res.verdict === 'attaquant' ? 'attaquant' : (res.verdict === 'suspect' ? 'suspect' : 'normal');
+  tr.innerHTML = `
+    <td>${flowCounter}</td>
+    <td><span class="badge ${badgeClass}">${res.verdict}${res.attackType ? ' · '+res.attackType : ''}</span></td>
+    <td>${res.attackType || '—'}</td>
+    <td style="color:var(--muted)">${res.portsContacted}</td>
+    <td style="color:${res.targetPort ? 'var(--amber)' : 'var(--muted)'}">${res.targetPort || '—'}</td>
+    <td>${res.score.toFixed(3)}</td>
+    <td style="color:var(--muted)">${res.trueLabel}</td>
+  `;
+  tbody.prepend(tr);
+  while (tbody.children.length > 60) tbody.removeChild(tbody.lastChild);
+  document.getElementById('tblCount').textContent = `${tbody.children.length} lignes`;
+}
+
+function renderPortLog(res) {
+  if (res.verdict !== 'attaquant') return;
+  portLogData.unshift({ id: flowCounter, type: res.attackType, portsContacted: res.portsContacted, targetPort: res.targetPort, confidence: res.clfConfidence, trueLabel: res.trueLabel });
+  if (portLogData.length > 500) portLogData.pop();
+  const tbody = document.getElementById('portLogBody');
+  const tr = document.createElement('tr');
+  tr.className = 'alert-row';
+  tr.innerHTML = `
+    <td>${flowCounter}</td>
+    <td><span class="badge attaquant">${res.attackType}</span></td>
+    <td style="color:var(--muted)">${res.portsContacted}</td>
+    <td style="color:var(--amber)">${res.targetPort}</td>
+    <td>${(res.clfConfidence*100).toFixed(1)}%</td>
+  `;
+  tbody.prepend(tr);
+  while (tbody.children.length > 40) tbody.removeChild(tbody.lastChild);
+  document.getElementById('portLogCount').textContent = `${portLogData.length} alertes`;
+}
+
+function exportPortLogCsv() {
+  if (!portLogData.length) { alert('Aucune alerte à exporter pour le moment — démarre le flux ou rejoue le scénario.'); return; }
+  const header = 'id,type_attaque,ports_contactes,ports_cible_probable,confiance_pct,verite_terrain';
+  const lines = portLogData.map(r =>
+    [r.id, r.type, r.portsContacted, `"${r.targetPort}"`, (r.confidence*100).toFixed(1), r.trueLabel].join(',')
+  );
+  const csv = [header, ...lines].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `threatlens_ports_malveillants_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function renderExplanation(res) {
+  if (!res.explanation) return;
+  const box = document.getElementById('explainBox');
+  const maxAbs = Math.max(...res.explanation.map(([,v]) => Math.abs(v)), 1e-6);
+  box.innerHTML = `<h3>⚠ Pourquoi cette alerte — flux #${flowCounter} (${res.attackType})</h3>` +
+    res.explanation.map(([name, val]) => {
+      const pct = Math.min(100, Math.abs(val)/maxAbs*100);
+      return `<div class="feat-row">
+        <span>${name}</span>
+        <span class="bar-bg"><span class="bar-fill" style="width:${pct}%"></span></span>
+        <span class="val">${val>=0?'+':''}${val.toFixed(2)}</span>
+      </div>`;
+    }).join('');
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = flowCounter;
+  document.getElementById('statAlerts').textContent = alertCounter;
+  document.getElementById('statThreshold').textContent = ADAPTIVE.threshold.toFixed(3);
+  document.getElementById('statLatency').textContent = flowCounter ? (latencySum/flowCounter).toFixed(2)+'ms' : '—';
+
+  const precision = (tpCount + fpCount) ? tpCount / (tpCount + fpCount) : null;
+  const recall = (tpCount + fnCount) ? tpCount / (tpCount + fnCount) : null;
+  const f1 = (precision !== null && recall !== null && (precision + recall) > 0)
+    ? 2 * precision * recall / (precision + recall) : null;
+  document.getElementById('statPrecision').textContent = precision !== null ? precision.toFixed(2) : '—';
+  document.getElementById('statRecall').textContent = recall !== null ? recall.toFixed(2) : '—';
+  document.getElementById('statF1').textContent = f1 !== null ? f1.toFixed(2) : '—';
+
+  document.getElementById('cmTP').textContent = tpCount;
+  document.getElementById('cmFP').textContent = fpCount;
+  document.getElementById('cmFN').textContent = fnCount;
+  document.getElementById('cmTN').textContent = tnCount;
+
+  const pct = flowCounter ? (alertCounter / flowCounter * 100) : 0;
+  const gauge = document.getElementById('threatGauge');
+  gauge.style.setProperty('--pct', pct.toFixed(1));
+  document.getElementById('threatPctLabel').textContent = pct.toFixed(0) + '%';
+  let level = 'faible', color = '#4fd1c5';
+  if (pct > 40) { level = 'élevé'; color = '#ff6b57'; }
+  else if (pct > 15) { level = 'modéré'; color = '#e8a33d'; }
+  gauge.style.setProperty('--gauge-color', color);
+  document.getElementById('threatText').textContent = flowCounter
+    ? `${level.toUpperCase()} — ${alertCounter} alertes sur ${flowCounter} flux analysés (${pct.toFixed(1)}%)`
+    : "Aucun flux analysé pour l'instant.";
+
+  const driftEl = document.getElementById('driftWarning');
+  if (driftEl) driftEl.style.display = (ADAPTIVE && ADAPTIVE.driftFlagged) ? 'inline-block' : 'none';
+}
+
+function handleFlow(flow) {
+  flowCounter++;
+  const res = classifyFlow(flow);
+  latencySum += res.latencyMs;
+
+  // Confusion matrix binaire (attaque vs normal), sur vérité connue en démo
+  const truthIsAttack = res.trueLabel !== 'normal';
+  const predIsAttack = res.verdict === 'attaquant';
+  if (predIsAttack && truthIsAttack) tpCount++;
+  else if (predIsAttack && !truthIsAttack) fpCount++;
+  else if (!predIsAttack && truthIsAttack) fnCount++;
+  else tnCount++;
+
+  if (res.verdict === 'attaquant') { alertCounter++; renderExplanation(res); renderPortLog(res); }
+  renderRow(res);
+  pushChartPoint(res.error, res.threshold, res.verdict === 'attaquant');
+  updateStats();
+}
+
+/* =========================================================================
+   8. STREAMING / SCENARIO
+   ========================================================================= */
+function randomStreamFlow() {
+  if (dataMode === "realistic") {
+    const lab = weightedPickLabel();
+    return { ...GEN[lab](), label: lab };
+  }
+  const r = Math.random();
+  if (r < 0.85) return { ...normalFlow(), label: "normal" };
+  const attacks = ["dos","probe","brute_force","r2u"];
+  const lab = attacks[Math.floor(Math.random()*attacks.length)];
+  return { ...GEN[lab](), label: lab };
+}
+
+function startStreaming() {
+  streaming = true;
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStop').disabled = false;
+  document.querySelector('.radar-logo').classList.add('live');
+  document.getElementById('statusPill').textContent = 'en direct';
+  document.getElementById('statusPill').classList.add('on');
+  streamTimer = setInterval(() => handleFlow(randomStreamFlow()), 260);
+}
+function stopStreaming() {
+  streaming = false;
+  clearInterval(streamTimer);
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStop').disabled = true;
+  document.querySelector('.radar-logo').classList.remove('live');
+  document.getElementById('statusPill').textContent = 'arrêté';
+  document.getElementById('statusPill').classList.remove('on');
+}
+
+function buildScenario() {
+  const segs = [
+    ["normal", 12], ["dos", 6], ["normal", 5], ["probe", 5],
+    ["normal", 4], ["brute_force", 6], ["normal", 6], ["r2u", 4], ["normal", 8],
+  ];
+  const flows = [];
+  for (const [lab, count] of segs) for (let i=0;i<count;i++) flows.push({ ...GEN[lab](), label: lab });
+  return flows;
+}
+function runScenario() {
+  if (streaming) stopStreaming();
+  document.getElementById('btnScenario').disabled = true;
+  const flows = buildScenario();
+  let i = 0;
+  document.getElementById('statusPill').textContent = 'scénario en cours';
+  document.getElementById('statusPill').classList.add('on');
+  const step = () => {
+    if (i >= flows.length) {
+      document.getElementById('btnScenario').disabled = false;
+      document.getElementById('statusPill').textContent = 'arrêté';
+      document.getElementById('statusPill').classList.remove('on');
+      return;
+    }
+    handleFlow(flows[i]); i++;
+    setTimeout(step, 110);
+  };
+  step();
+}
+
+function resetAll() {
+  stopStreaming();
+  flowCounter = 0; alertCounter = 0; latencySum = 0;
+  tpCount = 0; fpCount = 0; fnCount = 0; tnCount = 0;
+  chartLabels = []; chartErrs = []; chartColors = [];
+  document.getElementById('tblBody').innerHTML = '';
+  document.getElementById('tblCount').textContent = '0 lignes';
+  document.getElementById('portLogBody').innerHTML = '';
+  document.getElementById('portLogCount').textContent = '0 alertes';
+  portLogData = [];
+  document.getElementById('explainBox').innerHTML = "<div class=\"empty\">En attente d'une alerte à expliquer…</div>";
+  chart.data.labels = []; chart.data.datasets[0].data = []; chart.data.datasets[1].data = [];
+  chart.update();
+  updateStats();
+}
+
+/* =========================================================================
+   10. DONNEES REELLES (upload CSV NSL-KDD) — parsing + entraînement +
+       évaluation, tout en JS dans le navigateur, rien n'est envoyé nulle part
+   ========================================================================= */
+const NSL_COLUMNS = [
+  "duration","protocol_type","service","flag","src_bytes","dst_bytes",
+  "land","wrong_fragment","urgent","hot","num_failed_logins","logged_in",
+  "num_compromised","root_shell","su_attempted","num_root",
+  "num_file_creations","num_shells","num_access_files","num_outbound_cmds",
+  "is_host_login","is_guest_login","count","srv_count","serror_rate",
+  "srv_serror_rate","rerror_rate","srv_rerror_rate","same_srv_rate",
+  "diff_srv_rate","srv_diff_host_rate","dst_host_count","dst_host_srv_count",
+  "dst_host_same_srv_rate","dst_host_diff_srv_rate","dst_host_same_src_port_rate",
+  "dst_host_srv_diff_host_rate","dst_host_serror_rate","dst_host_srv_serror_rate",
+  "dst_host_rerror_rate","dst_host_srv_rerror_rate","label","difficulty",
+];
+const NSL_CATEGORICAL = ["protocol_type","service","flag"];
+const NSL_NUMERIC = NSL_COLUMNS.filter(c => !NSL_CATEGORICAL.includes(c) && c!=="label" && c!=="difficulty");
+const NSL_ATTACK_CATEGORY = {
+  back:"dos", land:"dos", neptune:"dos", pod:"dos", smurf:"dos", teardrop:"dos",
+  mailbomb:"dos", processtable:"dos", udpstorm:"dos", apache2:"dos", worm:"dos",
+  ipsweep:"probe", nmap:"probe", portsweep:"probe", satan:"probe", mscan:"probe", saint:"probe",
+  ftp_write:"r2l", guess_passwd:"r2l", imap:"r2l", multihop:"r2l", phf:"r2l", spy:"r2l",
+  warezclient:"r2l", warezmaster:"r2l", xlock:"r2l", xsnoop:"r2l", snmpguess:"r2l",
+  snmpgetattack:"r2l", httptunnel:"r2l", sendmail:"r2l", named:"r2l",
+  buffer_overflow:"u2r", loadmodule:"u2r", perl:"u2r", rootkit:"u2r", sqlattack:"u2r",
+  xterm:"u2r", ps:"u2r",
+};
+
+function parseNSLCsv(text) {
+  const lines = text.split("\n").map(l => l.trim()).filter(l => l.length);
+  const rows = [];
+  let skipped = 0;
+  for (const line of lines) {
+    const parts = line.split(",");
+    if (parts.length < 42) { skipped++; continue; }
+    const row = {};
+    NSL_COLUMNS.forEach((c, i) => row[c] = (parts[i] !== undefined ? parts[i].trim() : ""));
+    const lab = row.label.replace(/\.$/, "");
+    row.category = lab === "normal" ? "normal" : (NSL_ATTACK_CATEGORY[lab] || "autre");
+    if (row.category === "autre") { skipped++; continue; }
+    rows.push(row);
+  }
+  return { rows, skipped };
+}
+
+function fitCategoricalVocabs(rows) {
+  const vocabs = {};
+  for (const c of NSL_CATEGORICAL) vocabs[c] = [...new Set(rows.map(r => r[c]))].sort();
+  return vocabs;
+}
+function computeNumericStats(rows) {
+  const stats = {};
+  for (const c of NSL_NUMERIC) {
+    const vals = rows.map(r => parseFloat(r[c]) || 0);
+    const mean = vals.reduce((a,b)=>a+b,0) / vals.length;
+    const variance = vals.reduce((a,b)=>a+(b-mean)**2,0) / vals.length;
+    stats[c] = { mean, std: Math.sqrt(variance) || 1 };
+  }
+  return stats;
+}
+function buildRealFeatureMatrix(rows, numericStats, catVocabs) {
+  return rows.map(row => {
+    const numVec = NSL_NUMERIC.map(c => {
+      const v = parseFloat(row[c]) || 0;
+      const { mean, std } = numericStats[c];
+      return (v - mean) / std;
+    });
+    const catVec = [];
+    for (const c of NSL_CATEGORICAL) for (const cat of catVocabs[c]) catVec.push(row[c] === cat ? 1 : 0);
+    return [...numVec, ...catVec];
+  });
+}
+function shuffleSplitReal(X, rows, testRatio) {
+  const idx = X.map((_,i)=>i);
+  for (let i=idx.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+  const nTest = Math.floor(X.length*testRatio);
+  const testIdx = idx.slice(0,nTest), trainIdx = idx.slice(nTest);
+  return {
+    Xtrain: trainIdx.map(i=>X[i]), rowsTrain: trainIdx.map(i=>rows[i]),
+    Xtest: testIdx.map(i=>X[i]), rowsTest: testIdx.map(i=>rows[i]),
+  };
+}
+
+// Table IANA réelle : service NSL-KDD -> (port, protocole). Contrairement au mapping heuristique
+// utilisé en mode simulation, ceci est une lecture directe de la colonne "service" du dataset réel.
+const SERVICE_PORT = {
+  http:[80,"tcp"], http_443:[443,"tcp"], http_8001:[8001,"tcp"], https:[443,"tcp"],
+  ftp:[21,"tcp"], ftp_data:[20,"tcp"], telnet:[23,"tcp"], smtp:[25,"tcp"], domain:[53,"udp"],
+  domain_u:[53,"udp"], ssh:[22,"tcp"], pop_3:[110,"tcp"], imap4:[143,"tcp"], nnimp:[563,"tcp"],
+  finger:[79,"tcp"], time:[37,"tcp"], ntp_u:[123,"udp"], tftp_u:[69,"udp"], sunrpc:[111,"tcp"],
+  rje:[5,"tcp"], link:[87,"tcp"], exec:[512,"tcp"], login:[513,"tcp"], shell:[514,"tcp"],
+  printer:[515,"tcp"], courier:[530,"tcp"], uucp:[540,"tcp"], klogin:[543,"tcp"], kshell:[544,"tcp"],
+  whois:[43,"tcp"], name:[42,"tcp"], gopher:[70,"tcp"], auth:[113,"tcp"], Z39_50:[210,"tcp"],
+  csnet_ns:[105,"tcp"], ctf:[84,"tcp"], daytime:[13,"tcp"], discard:[9,"tcp"], echo:[7,"tcp"],
+  efs:[520,"udp"], mtp:[57,"tcp"], netbios_dgm:[138,"udp"], netbios_ns:[137,"udp"],
+  netbios_ssn:[139,"tcp"], netstat:[15,"tcp"], nntp:[119,"tcp"], pop_2:[109,"tcp"],
+  supdup:[95,"tcp"], systat:[11,"tcp"], uucp_path:[117,"tcp"], vmnet:[175,"tcp"],
+  bgp:[179,"tcp"], hostnames:[101,"tcp"], iso_tsap:[102,"tcp"], sql_net:[1521,"tcp"],
+  urp_i:[255,"tcp"], remote_job:[6,"tcp"], IRC:[194,"tcp"], X11:[6000,"tcp"],
+  aol:[5190,"tcp"], ldap:[389,"tcp"], nnsp:[433,"tcp"], http_2784:[2784,"tcp"],
+  eco_i:["n/a (ICMP echo-request)","icmp"], ecr_i:["n/a (ICMP echo-reply)","icmp"],
+  urh_i:["n/a (ICMP)","icmp"],
+  private:[0,"?"], other:[0,"?"], pm_dump:[0,"?"], red_i:[0,"?"], tim_i:[0,"?"], harvest:[0,"?"],
+};
+function lookupServicePort(service) {
+  const s = SERVICE_PORT[service];
+  if (!s) return { port: "inconnu (" + service + ")", proto: "?" };
+  return { port: s[0] === 0 ? "n/a (service réservé)" : s[0], proto: s[1] };
+}
+
+let realPortLogData = [];
+function renderRealPortLog(rowsTest, predAttackFlags) {
+  const tbody = document.getElementById('realPortLogBody');
+  tbody.innerHTML = '';
+  realPortLogData = [];
+  rowsTest.forEach((row, i) => {
+    if (!predAttackFlags[i]) return;
+    const { port, proto } = lookupServicePort(row.service);
+    realPortLogData.push({ id: i+1, category: row.category, service: row.service, port, proto });
+  });
+  realPortLogData.slice(0, 200).forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = 'alert-row';
+    tr.innerHTML = `
+      <td>${r.id}</td>
+      <td><span class="badge attaquant">${r.category}</span></td>
+      <td style="color:var(--muted)">${r.service}</td>
+      <td style="color:var(--amber)">${r.port}</td>
+      <td style="color:var(--muted)">${r.proto}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('realPortLogCount').textContent = `${realPortLogData.length} alertes`;
+}
+function exportRealPortLogCsv() {
+  if (!realPortLogData.length) { alert("Aucune alerte à exporter — charge un fichier NSL-KDD et attends la fin de l'analyse."); return; }
+  const header = 'id,categorie,service_nslkdd,port_reel,protocole';
+  const lines = realPortLogData.map(r => [r.id, r.category, r.service, r.port, r.proto].join(','));
+  const csv = [header, ...lines].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `threatlens_ports_reels_nslkdd_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function setUploadStatus(msg) { document.getElementById('uploadStatus').textContent = msg; }
+
+async function handleRealCsvFile(file) {
+  document.getElementById('realResults').style.display = 'none';
+  setUploadStatus(`Lecture de ${file.name}…`);
+  const text = await file.text();
+
+  setUploadStatus('Analyse du CSV (format NSL-KDD, 41 colonnes)…');
+  const { rows, skipped } = parseNSLCsv(text);
+  if (rows.length < 50) {
+    setUploadStatus(`Erreur : seulement ${rows.length} lignes valides reconnues (format NSL-KDD attendu : ` +
+      `41 colonnes séparées par des virgules, sans en-tête). ${skipped} lignes ignorées.`);
+    return;
+  }
+
+  const counts = {};
+  for (const r of rows) counts[r.category] = (counts[r.category] || 0) + 1;
+  const distBody = document.getElementById('distBody');
+  distBody.innerHTML = Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([cat,n]) =>
+    `<tr><td>${cat}</td><td>${n}</td><td>${(100*n/rows.length).toFixed(2)}%</td></tr>`
+  ).join('');
+  document.getElementById('realResults').style.display = 'block';
+
+  setUploadStatus(`${rows.length} lignes chargées (${skipped} ignorées, format non reconnu) — encodage des features…`);
+  await new Promise(r => setTimeout(r, 20));
+
+  const catVocabs = fitCategoricalVocabs(rows);
+  const numericStats = computeNumericStats(rows);
+  const X = buildRealFeatureMatrix(rows, numericStats, catVocabs);
+  const split = shuffleSplitReal(X, rows, 0.3);
+
+  setUploadStatus(`Entraînement de l'autoencoder sur ${split.rowsTrain.filter(r=>r.category==='normal').length} flux normaux réels…`);
+  await new Promise(r => setTimeout(r, 20));
+
+  const trainNormalX = split.Xtrain.filter((_,i) => split.rowsTrain[i].category === 'normal');
+  const realAE = trainAutoencoder(trainNormalX, 8, 120, 0.03);
+  const errsNormal = trainNormalX.map(x => realAE.forward(x).err).sort((a,b)=>a-b);
+  const threshold = errsNormal[Math.floor(0.95 * errsNormal.length)] || 0.5;
+
+  let tp=0, fp=0, fn=0, tn=0;
+  const predAttackFlags = [];
+  split.Xtest.forEach((x, i) => {
+    const err = realAE.forward(x).err;
+    const predAttack = err > threshold;
+    predAttackFlags.push(predAttack);
+    const truthAttack = split.rowsTest[i].category !== 'normal';
+    if (predAttack && truthAttack) tp++;
+    else if (predAttack && !truthAttack) fp++;
+    else if (!predAttack && truthAttack) fn++;
+    else tn++;
+  });
+  renderRealPortLog(split.rowsTest, predAttackFlags);
+  const precision = (tp+fp) ? tp/(tp+fp) : 0;
+  const recall = (tp+fn) ? tp/(tp+fn) : 0;
+  const f1 = (precision+recall) ? 2*precision*recall/(precision+recall) : 0;
+
+  document.getElementById('realPrecision').textContent = precision.toFixed(3);
+  document.getElementById('realRecall').textContent = recall.toFixed(3);
+  document.getElementById('realF1').textContent = f1.toFixed(3);
+  document.getElementById('realCmTP').textContent = tp;
+  document.getElementById('realCmFP').textContent = fp;
+  document.getElementById('realCmFN').textContent = fn;
+  document.getElementById('realCmTN').textContent = tn;
+
+  setUploadStatus(
+    `Terminé — ${rows.length} flux réels analysés (${split.Xtest.length} en test), ` +
+    `${X[0].length} features après encodage (${NSL_NUMERIC.length} numériques + one-hot catégorielles).\n` +
+    `Ces résultats sont sur données NSL-KDD réelles — compare-les honnêtement aux chiffres du mode démo synthétique.`
+  );
+}
+
+/* =========================================================================
+   11. TABS
+   ========================================================================= */
+function switchTab(tabId) {
+  document.querySelectorAll('.tabpanel').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+}
+
+
+document.getElementById('btnStart').addEventListener('click', startStreaming);
+document.getElementById('btnStop').addEventListener('click', stopStreaming);
+document.getElementById('btnScenario').addEventListener('click', runScenario);
+document.getElementById('btnReset').addEventListener('click', resetAll);
+document.getElementById('btnExportPortLog').addEventListener('click', exportPortLogCsv);
+document.getElementById('btnExportRealPortLog').addEventListener('click', exportRealPortLogCsv);
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+document.getElementById('btnModeBalanced').addEventListener('click', () => {
+  dataMode = 'balanced';
+  document.getElementById('btnModeBalanced').classList.add('active');
+  document.getElementById('btnModeRealistic').classList.remove('active');
+});
+document.getElementById('btnModeRealistic').addEventListener('click', () => {
+  dataMode = 'realistic';
+  document.getElementById('btnModeRealistic').classList.add('active');
+  document.getElementById('btnModeBalanced').classList.remove('active');
+});
+
+document.getElementById('csvFile').addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) handleRealCsvFile(e.target.files[0]);
+});
+const uploadZone = document.getElementById('uploadZone');
+['dragover','dragenter'].forEach(evt => uploadZone.addEventListener(evt, (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); }));
+['dragleave','drop'].forEach(evt => uploadZone.addEventListener(evt, (e) => { e.preventDefault(); uploadZone.classList.remove('dragover'); }));
+uploadZone.addEventListener('drop', (e) => {
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) handleRealCsvFile(e.dataTransfer.files[0]);
+});
+
+initChart();
+initModels().then(() => {
+  document.getElementById('loadingOverlay').style.display = 'none';
+});
+</script>
+</body>
+</html>

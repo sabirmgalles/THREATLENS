@@ -1,0 +1,23 @@
+{
+  "threshold": 0.3428626005569717,
+  "features": [
+    "duration",
+    "src_bytes",
+    "dst_bytes",
+    "wrong_fragment",
+    "urgent",
+    "count",
+    "srv_count",
+    "serror_rate",
+    "rerror_rate",
+    "same_srv_rate",
+    "diff_srv_rate",
+    "srv_diff_host_rate",
+    "dst_host_count",
+    "dst_host_srv_count",
+    "packet_rate",
+    "avg_packet_size",
+    "syn_flag_ratio",
+    "unique_ports_contacted"
+  ]
+}
